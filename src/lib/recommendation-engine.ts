@@ -57,7 +57,7 @@ export function recommendPlants(input: {
   prefs: Prefs;
   template: Template;
 }): RecommendationOutput {
-  const zoneNum = Number(input.site.hardinessZone.slice(0, 1));
+  const zoneNum = Number.parseInt(input.site.hardinessZone, 10);
   const viable = input.plants.filter((p) => p.hardinessMin <= zoneNum && p.hardinessMax >= zoneNum);
 
   const scored = viable.map((p) => {
@@ -89,7 +89,7 @@ export function recommendPlants(input: {
   const byLayer: LayerRecommendation[] = FOOD_FOREST_LAYERS.map((layer) => {
     const layerPlants = scored
       .filter((s) => s.plant.layer === layer)
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => b.score - a.score || a.plant.id.localeCompare(b.plant.id));
 
     const recommended = layerPlants.slice(0, 3).map((x) => x.plant);
     const alternatives = layerPlants.slice(3, 7).map((x) => x.plant);
@@ -98,28 +98,27 @@ export function recommendPlants(input: {
       layer,
       recommended,
       alternatives,
-      recommendedRationales: recommended.map((p) => `${p.commonName} fits zone ${input.site.hardinessZone}, ${input.site.precipitationBand} moisture pattern, ${p.sunNeeds} light, and ${p.maintenanceLevel} maintenance expectations.`),
+      recommendedRationales: recommended.map((p) => `${p.commonName}: catalog hardiness range ${p.hardinessMin}-${p.hardinessMax}; site estimate ${input.site.hardinessZone}. Listed light: ${p.sunNeeds}; maintenance: ${p.maintenanceLevel}. Traits and local performance require verification.`),
       warning: recommended.length === 0 ? "Low fit for this layer at current constraints. Verify on site." : undefined
     };
   });
 
   const supportSpecies = scored
     .filter((s) => s.plant.layer === Layer.SUPPORT)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || a.plant.id.localeCompare(b.plant.id))
     .slice(0, 8)
     .map((x) => x.plant);
 
-  const missingLayers = byLayer.filter((l) => l.recommended.length === 0).length;
 
   return {
     byLayer,
     supportSpecies,
     rationale: [
-      "Selected species align with hardiness proxy, shade fit, and your selected objectives.",
-      "User-corrected shade inputs override heuristic sun estimates where present.",
-      "Constraints reduced high-mess and high-root-risk candidates near access and foundations."
+      "Provisional candidates ranked using unverified catalog traits and site estimates; not a planting prescription.",
+      "Shade annotations represent sample points, not measured area or seasonal sunlight.",
+      "Selected constraints penalize catalog root and fruit-mess scores; actual setbacks are not verified."
     ],
-    confidence: missingLayers > 2 ? "verify" : "medium",
+    confidence: "verify",
     maintenanceEstimate: input.prefs.maintenanceTolerance === "low" ? "~2-4 hr/week seasonal" : "~4-7 hr/week seasonal",
     phasedPlan: [
       "Phase 1 (0-3 months): hardscape, access paths, and soil prep.",
