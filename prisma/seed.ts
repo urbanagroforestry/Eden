@@ -56,10 +56,8 @@ const northTexasPreferred = new Set([
   "Serviceberry",
   "Jujube",
   "Fig",
-  "Blueberry",
   "Blackberry",
   "Elderberry",
-  "Sea Buckthorn",
   "Yarrow",
   "Oregano",
   "Sage",
@@ -72,7 +70,6 @@ const northTexasPreferred = new Set([
   "Beet",
   "Carrot",
   "Grape",
-  "Hardy Kiwi",
   "Groundnut",
   "Lupine",
   "White Clover",
@@ -113,7 +110,7 @@ function buildPlants(): PlantSeed[] {
         regionalTags: northTexasPreferred.has(commonName) ? `north-texas,south-central,plains,${base.regionalTags}` : base.regionalTags,
         spreadHabit: aggressiveSpreaders.has(commonName) ? "aggressive-spreader" : base.spreadHabit,
         maintenanceLevel: aggressiveSpreaders.has(commonName) ? "high" : ["low", "medium", "high"][idx % 3],
-        notes: `${base.notes} Demo profile ${idx + 1}.`,
+        notes: `${base.notes} PROVISIONAL DEMO TRAITS: generated defaults; not species-specific research. Verify before planting.`,
         cautions: aggressiveSpreaders.has(commonName) ? `${base.cautions} Aggressive spreader; use root barriers or containers in suburban beds.` : base.cautions
       });
     });
@@ -122,12 +119,7 @@ function buildPlants(): PlantSeed[] {
 }
 
 async function main() {
-  await prisma.layoutItem.deleteMany();
-  await prisma.uploadedAsset.deleteMany();
-  await prisma.userPreferences.deleteMany();
-  await prisma.siteProfile.deleteMany();
-  await prisma.project.deleteMany();
-  await prisma.plant.deleteMany();
+  // Refresh the catalog without deleting user projects, layouts or uploaded assets.
 
   const plants = buildPlants();
 
@@ -141,7 +133,7 @@ async function main() {
   }
 
   for (const plant of plants) {
-    await prisma.plant.create({ data: plant });
+    await prisma.plant.upsert({ where: { id: plant.id }, create: plant, update: plant });
   }
 
   const demos = [
@@ -151,8 +143,13 @@ async function main() {
   ];
 
   for (const [i, demo] of demos.entries()) {
+    const demoId = `eden-demo-${i + 1}`;
+    if (await prisma.project.findUnique({ where: { id: demoId } })) continue;
+    // Preserve pre-existing demos and any user edits to them.
+    if (await prisma.project.findFirst({ where: { name: demo.name, address: demo.address } })) continue;
     const p = await prisma.project.create({
       data: {
+        id: demoId,
         name: demo.name,
         address: demo.address,
         latitude: demo.latitude,
@@ -192,7 +189,7 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${plants.length} plants and ${demos.length} projects.`);
+  console.log(`Upserted ${plants.length} provisional plants; ensured ${demos.length} demo projects without deleting user data.`);
 }
 
 main().finally(async () => prisma.$disconnect());
