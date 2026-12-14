@@ -42,7 +42,7 @@ export class HeuristicEnvironmentalAdapter implements EnvironmentalAdapter {
     const date = new Date("2026-06-21T12:00:00Z");
     const sun = SunCalc.getTimes(date, input.latitude, input.longitude);
     const daylight = (sun.sunset.getTime() - sun.sunrise.getTime()) / 3600000;
-    const openSun = Math.min(0.75, Math.max(0.35, daylight / 18));
+    const openSun = Math.min(0.7, Math.max(0.35, Number.isFinite(daylight) ? daylight / 18 : 0.5));
     const manual = input.shadeZones?.length
       ? input.shadeZones.reduce(
           (acc, z) => {
@@ -65,11 +65,11 @@ export class HeuristicEnvironmentalAdapter implements EnvironmentalAdapter {
     return {
       lotAreaSqm: input.lotAreaSqm,
       hardinessZone: estimateHardiness(input.latitude, input.longitude),
-      hardinessConfidence: Confidence.MEDIUM,
+      hardinessConfidence: Confidence.VERIFY,
       precipitationBand: estimatePrecip(input.latitude, input.longitude),
-      precipitationConf: Confidence.MEDIUM,
+      precipitationConf: Confidence.VERIFY,
       sunExposure,
-      slopeAspect: input.latitude > 38 ? "gentle south" : "gentle east",
+      slopeAspect: "Unknown — terrain data required",
       slopeConfidence: Confidence.VERIFY,
       zoneAreas: {
         foundation: input.lotAreaSqm * 0.15,
