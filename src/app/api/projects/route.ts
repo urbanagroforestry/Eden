@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { areaFromBoundary, isValidBoundary } from "@/lib/geo";
+import { areaFromBoundary, isValidBoundary, sitePointFromBoundary } from "@/lib/geo";
 import { HeuristicEnvironmentalAdapter } from "@/lib/adapters";
 
 const projectSchema = z.object({
   name: z.string().min(3),
   address: z.string().optional(),
-  latitude: z.number(),
-  longitude: z.number(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
   boundary: z.array(z.tuple([z.number(), z.number()])).optional(),
   shadeZones: z
     .array(
@@ -82,10 +82,11 @@ export async function POST(req: Request) {
     }
 
     const area = input.boundary ? areaFromBoundary(input.boundary) : 800;
+    const [longitude, latitude] = input.boundary ? sitePointFromBoundary(input.boundary) : [input.longitude, input.latitude];
     const adapter = new HeuristicEnvironmentalAdapter();
     const profile = await adapter.getSiteProfile({
-      latitude: input.latitude,
-      longitude: input.longitude,
+      latitude,
+      longitude,
       lotAreaSqm: area,
       boundary: input.boundary,
       shadeZones: input.shadeZones
@@ -103,8 +104,8 @@ export async function POST(req: Request) {
       data: {
         name: input.name,
         address: input.address,
-        latitude: input.latitude,
-        longitude: input.longitude,
+        latitude,
+        longitude,
         boundaryGeoJson: input.boundary ? JSON.stringify(input.boundary) : null,
         shadeGeoJson: input.shadeZones ? JSON.stringify(input.shadeZones) : null,
         structuresJson:
